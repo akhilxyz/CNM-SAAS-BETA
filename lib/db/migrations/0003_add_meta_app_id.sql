@@ -1,0 +1,1 @@
+ALTER TABLE "evolution_instances" ADD COLUMN "meta_app_id" text;

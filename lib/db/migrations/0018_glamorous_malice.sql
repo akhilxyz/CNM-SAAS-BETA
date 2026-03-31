@@ -1,0 +1,1 @@
+ALTER TABLE "token_requests" ADD COLUMN "contact_number" varchar(50);
