@@ -169,6 +169,20 @@
       "when": 1774634298400,
       "tag": "0023_abandoned_eternals",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1775211857714,
+      "tag": "0024_puzzling_jimmy_woo",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1776319366108,
+      "tag": "0025_white_gabe_jones",
+      "breakpoints": true
     }
   ]
 }

@@ -58,6 +58,7 @@ export const plans = pgTable('plans', {
   isTemplatesEnabled: boolean('is_templates_enabled').notNull().default(false),
   isWooCommerceEnabled: boolean('is_woocommerce_enabled').notNull().default(false),
   isDripCampaignsEnabled: boolean('is_drip_campaigns_enabled').notNull().default(false),
+  isGoogleSheetsEnabled: boolean('is_google_sheets_enabled').notNull().default(false),
 
   maxStorageMb: integer('max_storage_mb').notNull().default(0),
   maxToken: integer('max_token').notNull().default(0),
@@ -88,6 +89,7 @@ export const teams = pgTable('teams', {
   storageUsedMb: decimal('storage_used_mb', { precision: 10, scale: 2 }).notNull().default('0'),
   totalTokens: integer('total_tokens').notNull().default(0),
   tokenUsed: decimal('token_used', { precision: 10, scale: 2 }).notNull().default('0'),
+  googleSheets: jsonb('google_sheets').$type<Array<{ id: string; name: string; url: string; }>>().default([]),
 });
 
 export const teamMembers = pgTable('team_members', {
@@ -1116,3 +1118,14 @@ export const dripWebhookEndpointsRelations = relations(dripWebhookEndpoints, ({ 
     references: [dripCampaigns.id],
   }),
 }));
+
+export const platformInfrastructureBilling = pgTable('platform_infrastructure_billing', {
+  id: serial('id').primaryKey(),
+  serviceName: varchar('service_name', { length: 50 }).notNull(), // neon, gcs, gcp
+  billingMonth: varchar('billing_month', { length: 20 }).notNull(), // e.g. "2026-04"
+  cost: decimal('cost', { precision: 10, scale: 2 }).notNull().default('0'),
+  isPaid: boolean('is_paid').notNull().default(false),
+  metadata: jsonb('metadata').default('{}'), // stores service specific stats like CPU, GBs, etc.
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});

@@ -24,15 +24,17 @@ import {
 import { toast } from 'sonner';
 import { WhatsAppPreview } from '@/components/templates/WhatsAppPreview';
 import { useTranslations } from 'next-intl';
+import { DialogTitle } from '@radix-ui/react-dialog';
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
 const fetcher = async (url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) {
-    let err = new Error('An error occurred while fetching the data.');
-    try { const data = await res.json(); if (data.error) err.message = data.error; } catch(e) {}
-    throw err;
-  }
-  return res.json();
+    const res = await fetch(url);
+    if (!res.ok) {
+        let err = new Error('An error occurred while fetching the data.');
+        try { const data = await res.json(); if (data.error) err.message = data.error; } catch (e) { }
+        throw err;
+    }
+    return res.json();
 };
 
 type WabaTemplate = {
@@ -75,14 +77,15 @@ export default function TemplatesPage() {
     const { data: templates, isLoading: loadingTemplates } = useSWR<WabaTemplate[]>('/api/templates/list', fetcher);
     const { data: instances, isLoading: loadingInstances } = useSWR<InstanceItem[]>('/api/instance/details', fetcher);
     const { data: featureData, isLoading: isFeatureLoading } = useSWR('/api/features?name=isTemplatesEnabled', fetcher);
-    
+
     const [selectedInstanceId, setSelectedInstanceId] = useState<string>('');
     const [isSyncing, setIsSyncing] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTemplate, setSelectedTemplate] = useState<WabaTemplate | null>(null);
     const [isViewOpen, setIsViewOpen] = useState(false);
 
-    const wabaInstances = instances?.filter(i => i.integration === 'WHATSAPP-BUSINESS') || [];
+
+    const wabaInstances = instances?.filter((i: any) => i.evolutionInstanceId) || [];
 
     useEffect(() => {
         if (wabaInstances.length > 0 && !selectedInstanceId) {
@@ -94,7 +97,7 @@ export default function TemplatesPage() {
         if (!selectedInstanceId) return;
         setIsSyncing(true);
         try {
-            const res = await fetch('/api/templates/sync', { 
+            const res = await fetch('/api/templates/sync', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ instanceId: selectedInstanceId })
@@ -134,7 +137,7 @@ export default function TemplatesPage() {
         );
     }
 
-    const filteredTemplates = templates?.filter(t => 
+    const filteredTemplates = templates?.filter(t =>
         t.instanceId.toString() === selectedInstanceId &&
         t.name.toLowerCase().includes(searchQuery.toLowerCase())
     ) || [];
@@ -177,7 +180,7 @@ export default function TemplatesPage() {
             <div className="flex items-center gap-4 mb-4 shrink-0">
                 <div className="relative flex-1 max-w-md">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
+                    <Input
                         placeholder={t('search_templates_placeholder')}
                         className="pl-10 bg-background"
                         value={searchQuery}
@@ -233,7 +236,25 @@ export default function TemplatesPage() {
             </div>
 
             <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
+                {/* <DialogContent className="sm:max-w-[400px] p-0 bg-transparent border-none shadow-none flex justify-center items-center">
+                    {selectedTemplate && (
+                        <div className="transform scale-90 sm:scale-100 transition-transform">
+                            <WhatsAppPreview data={selectedTemplate.components} />
+                            <div className="mt-4 text-center">
+                                <Badge variant="outline" className="bg-background/90 backdrop-blur text-foreground border-none shadow-sm">
+                                    {selectedTemplate.name} ({selectedTemplate.language})
+                                </Badge>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent> */}
                 <DialogContent className="sm:max-w-[400px] p-0 bg-transparent border-none shadow-none flex justify-center items-center">
+                    <VisuallyHidden>
+                        <DialogTitle>
+                            {selectedTemplate?.name || "Template Preview"}
+                        </DialogTitle>
+                    </VisuallyHidden>
+
                     {selectedTemplate && (
                         <div className="transform scale-90 sm:scale-100 transition-transform">
                             <WhatsAppPreview data={selectedTemplate.components} />

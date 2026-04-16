@@ -18,6 +18,7 @@ export const SENSITIVE_KEYS = [
     'RAZORPAY_KEY_SECRET',
     'RESEND_API_KEY',
     'GCS_PRIVATE_KEY',
+    'NEON_API_KEY',
 ] as const;
 
 export type SensitiveKey = (typeof SENSITIVE_KEYS)[number];

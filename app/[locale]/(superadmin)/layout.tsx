@@ -2,7 +2,7 @@ import { getUser } from '@/lib/db/queries';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Users, Building, LogOut, ShieldAlert, CreditCard, Palette, Receipt, Smartphone, Coins, HardDrive } from 'lucide-react';
+import { LayoutDashboard, Users, Building, LogOut, ShieldAlert, CreditCard, Palette, Receipt, Smartphone, Coins, HardDrive, Cloud } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { db } from '@/lib/db/drizzle';
 import { offlinePayments, storageRequests, tokenRequests } from '@/lib/db/schema';
@@ -75,6 +75,12 @@ export default async function SuperAdminLayout({
             <Button variant="ghost" className="w-full justify-start cursor-pointer">
               <Receipt className="mr-2 h-4 w-4" />
               Billing
+            </Button>
+          </Link>
+          <Link href="/superadmin/platform-billing" className="cursor-pointer">
+            <Button variant="ghost" className="w-full justify-start cursor-pointer">
+              <Cloud className="mr-2 h-4 w-4 text-cyan-500" />
+              Platform Billing
             </Button>
           </Link>
           <Link href="/superadmin/whatsapp" className="cursor-pointer">

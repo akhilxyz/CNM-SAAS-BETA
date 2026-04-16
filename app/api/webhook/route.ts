@@ -240,6 +240,14 @@ export async function POST(request: Request) {
       let chatUpdateData: any = null;
 
       await db.transaction(async (tx) => {
+        // IDEMPOTENCY CHECK: If message already exists, skip to prevent double AI replies or double unread counts
+        const existingMessage = await tx.query.messages.findFirst({
+            where: eq(messages.id, messageData.key.id)
+        });
+        if (existingMessage) {
+            return;
+        }
+
         const incrementValue = messageData.key.fromMe ? 0 : 1;
         const isFromMe = messageData.key.fromMe;
         const messageTimestamp = messageData.messageTimestamp ? new Date(messageData.messageTimestamp * 1000) : new Date();

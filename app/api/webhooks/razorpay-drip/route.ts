@@ -97,17 +97,27 @@ export async function POST(request: NextRequest) {
 
 function extractPhoneFromRazorpay(payload: Record<string, unknown>): string | null {
     try {
-        // payment.captured / payment.failed
-        const payment = (payload as any).payload?.payment?.entity;
-        if (payment?.contact) return payment.contact;
+        const p = (payload as any).payload;
+        if (!p) return null;
 
-        // subscription events
-        const subscription = (payload as any).payload?.subscription?.entity;
-        if (subscription?.customer_notify) return null; // no phone in sub entity
+        // 1. Direct payment contact
+        if (p.payment?.entity?.contact) return p.payment.entity.contact;
 
-        // order events
-        const order = (payload as any).payload?.order?.entity;
-        if (order?.receipt) return null;
+        // 2. Check all entities and their notes
+        for (const key of Object.keys(p)) {
+            const entity = p[key]?.entity;
+            if (!entity) continue;
+
+            if (entity.contact) return entity.contact;
+
+            // Checking notes block 
+            if (entity.notes) {
+                if (entity.notes.phone) return entity.notes.phone;
+                if (entity.notes.contact) return entity.notes.contact;
+                if (entity.notes.whatsapp) return entity.notes.whatsapp;
+                if (entity.notes.phoneNumber) return entity.notes.phoneNumber;
+            }
+        }
     } catch {
         return null;
     }

@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Route,
   LayoutDashboard,
+  Puzzle,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -81,6 +82,7 @@ export function Sidebar() {
     { href: '/campaigns', icon: Send, label: t('campaigns'), feature: 'isCampaignsEnabled' },
     { href: '/drip-campaigns', icon: Route, label: 'Drip Campaigns', feature: 'isDripCampaignsEnabled', isNew: true },
     { href: '/woocommerce', icon: ShoppingBag, label: 'WooCommerce', feature: 'isWooCommerceEnabled', isNew: true },
+    { href: '/plugins', icon: Puzzle, label: 'Plugins', feature: null },
     { href: '/storage', icon: Database, label: t('storage') || 'Storage', feature: null },
   ];
 
@@ -169,37 +171,39 @@ export function Sidebar() {
 
           <ThemeSwitcher className={cn("rounded-full flex-shrink-0 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-50 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all", isExpanded ? "w-full justify-start px-4 h-12 rounded-2xl gap-3" : "w-12 h-12")} isExpanded={isExpanded} />
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className={cn(
-                "flex items-center gap-3 rounded-full hover:ring-4 ring-zinc-100 dark:ring-zinc-800 transition-all outline-none mt-2",
-                isExpanded ? "p-1.5 pr-4 w-full" : "w-12 h-12 justify-center p-0"
-              )}>
-                <Avatar className={cn("border-2 border-white dark:border-zinc-900 shadow-sm", isExpanded ? "size-9" : "size-10")}>
-                  <AvatarImage src="" />
-                  <AvatarFallback className="bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400 text-xs font-bold">
-                    {user?.name?.substring(0, 2).toUpperCase() || 'U'}
-                  </AvatarFallback>
-                </Avatar>
+          {mounted && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className={cn(
+                  "flex items-center gap-3 rounded-full hover:ring-4 ring-zinc-100 dark:ring-zinc-800 transition-all outline-none mt-2",
+                  isExpanded ? "p-1.5 pr-4 w-full" : "w-12 h-12 justify-center p-0"
+                )}>
+                  <Avatar className={cn("border-2 border-white dark:border-zinc-900 shadow-sm", isExpanded ? "size-9" : "size-10")}>
+                    <AvatarImage src="" />
+                    <AvatarFallback className="bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400 text-xs font-bold">
+                      {user?.name?.substring(0, 2).toUpperCase() || 'U'}
+                    </AvatarFallback>
+                  </Avatar>
 
-                {isExpanded && (
-                  <div className="flex flex-col items-start text-left overflow-hidden animate-in fade-in duration-200">
-                    <span className="text-sm font-semibold text-zinc-900 dark:text-white truncate w-full">{user?.name || 'User'}</span>
-                  </div>
-                )}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side={isExpanded ? "top" : "right"} className="w-56 rounded-2xl" sideOffset={16}>
-              <form action={handleSignOut} className="w-full">
-                <button type="submit" className="w-full">
-                  <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer w-full rounded-xl py-2.5">
-                    <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                    <span className="font-medium">{t('sign_out')}</span>
-                  </DropdownMenuItem>
+                  {isExpanded && (
+                    <div className="flex flex-col items-start text-left overflow-hidden animate-in fade-in duration-200">
+                      <span className="text-sm font-semibold text-zinc-900 dark:text-white truncate w-full">{user?.name || 'User'}</span>
+                    </div>
+                  )}
                 </button>
-              </form>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side={isExpanded ? "top" : "right"} className="w-56 rounded-2xl" sideOffset={16}>
+                <form action={handleSignOut} className="w-full">
+                  <button type="submit" className="w-full">
+                    <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10 cursor-pointer w-full rounded-xl py-2.5">
+                      <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                      <span className="font-medium">{t('sign_out')}</span>
+                    </DropdownMenuItem>
+                  </button>
+                </form>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
     </aside>

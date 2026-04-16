@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/navigation';
 import {
     Loader2, ArrowLeft, Terminal, Tag, Calendar, Webhook, CreditCard,
-    Sheet, Users, Settings2, Clock
+    Sheet, Users, Settings2, Clock, Copy
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -41,8 +41,90 @@ const TRIGGER_OPTIONS = [
     { value: 'manual', label: 'Manual Enrollment', icon: Users, description: 'Manually add contacts after publishing', color: 'bg-slate-500/10 border-slate-500/30 text-slate-700 dark:text-slate-400' },
     { value: 'razorpay', label: 'Razorpay Event', icon: CreditCard, description: 'Fires on payment, subscription, or order events', color: 'bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-400' },
     { value: 'webhook', label: 'External Webhook / API', icon: Webhook, description: 'A unique URL is generated — call it from any system', color: 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400' },
-    { value: 'google_sheets', label: 'Google Sheets', icon: Sheet, description: 'New row added with a phone number auto-enrolls the contact', color: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400', soon: true },
+    { value: 'google_sheets', label: 'Google Sheets', icon: Sheet, description: 'Embed and link your sheet directly into the campaign workspace', color: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400' },
 ];
+
+const generateAppsScriptCode = (sheetId: string, webhookUrl: string, colName: string) => `function onEdit(e) {
+  if (!e || !e.range) return;
+  var sheet = e.source.getActiveSheet();
+  var range = e.range;
+  var startRow = range.getRow();
+  var startCol = range.getColumn();
+  var numRows = range.getNumRows();
+  var numCols = range.getNumColumns();
+
+  // Ignore header row edits
+  if (startRow <= 1 && numRows === 1) return;
+
+  var lastCol = sheet.getLastColumn();
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+
+  // Map all column names (lowercase) to their 0-based index
+  var headerMap = {};
+  for (var h = 0; h < headers.length; h++) {
+    if (headers[h]) headerMap[headers[h].toString().toLowerCase().trim()] = h;
+  }
+
+  // Check if the trigger column is in the edited range
+  var editedCols = [];
+  for (var i = 0; i < numCols; i++) {
+    var cName = headers[startCol - 1 + i];
+    if (cName) editedCols.push(cName.toString().toLowerCase().trim());
+  }
+  if (editedCols.indexOf("${colName.toLowerCase()}") === -1) return;
+
+  // Try to find a dedicated phone column (common names)
+  var phoneColIdx = -1;
+  var phoneColCandidates = ["phone", "whatsapp", "whatsapp number", "mobile", "mobile number", "number", "phone number", "contact"];
+  for (var p = 0; p < phoneColCandidates.length; p++) {
+    if (headerMap[phoneColCandidates[p]] !== undefined) {
+      phoneColIdx = headerMap[phoneColCandidates[p]];
+      break;
+    }
+  }
+
+  // Try to find a name column
+  var nameColIdx = -1;
+  var nameColCandidates = ["name", "full name", "contact name", "customer name", "client name"];
+  for (var n = 0; n < nameColCandidates.length; n++) {
+    if (headerMap[nameColCandidates[n]] !== undefined) {
+      nameColIdx = headerMap[nameColCandidates[n]];
+      break;
+    }
+  }
+
+  for (var r = 0; r < numRows; r++) {
+    var actualRow = startRow + r;
+    if (actualRow <= 1) continue;
+
+    // Get the full row data so we can read phone/name columns
+    var rowData = sheet.getRange(actualRow, 1, 1, lastCol).getValues()[0];
+
+    // Get trigger column value
+    var triggerIdx = headerMap["${colName.toLowerCase()}"];
+    var cellVal = (triggerIdx !== undefined) ? rowData[triggerIdx] : "";
+    if (!cellVal) continue;
+
+    // Phone: prefer dedicated phone column; fall back to trigger column value
+    var phoneVal = (phoneColIdx !== -1) ? rowData[phoneColIdx] : cellVal;
+    if (!phoneVal) continue;
+
+    // Name: use name column if available
+    var nameVal = (nameColIdx !== -1) ? rowData[nameColIdx] : "";
+
+    var payload = {
+      phone: String(phoneVal),       // backward compat field
+      phoneValue: String(phoneVal),  // explicit phone (used by backend)
+      name: String(nameVal),
+      row: actualRow,
+      sheetName: sheet.getName(),
+      sheetId: "${sheetId}",
+      columnName: "${colName}"
+    };
+    var options = { "method": "post", "contentType": "application/json", "payload": JSON.stringify(payload) };
+    try { UrlFetchApp.fetch("${webhookUrl}", options); } catch(err) { Logger.log("Webhook error: " + err); }
+  }
+}`;
 
 export default function CreateDripCampaignPage() {
     const router = useRouter();
@@ -55,6 +137,9 @@ export default function CreateDripCampaignPage() {
     const [triggerType, setTriggerType] = useState('');
     const [triggerTagId, setTriggerTagId] = useState('');
     const [razorpayEvent, setRazorpayEvent] = useState('');
+    const [webhookToken, setWebhookToken] = useState('');
+    const [selectedSheetId, setSelectedSheetId] = useState('');
+    const [triggerColumn, setTriggerColumn] = useState('');
     const [specificDate, setSpecificDate] = useState('');
     const [specificTime, setSpecificTime] = useState('');
     const [audienceMode, setAudienceMode] = useState<'all' | 'tags'>('all');
@@ -71,9 +156,15 @@ export default function CreateDripCampaignPage() {
 
     const [isSaving, setIsSaving] = useState(false);
 
+    // Generate random token only on mount
+    useEffect(() => {
+        setWebhookToken(Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15));
+    }, []);
+
     const { data: instancesData, isLoading: instancesLoading } = useSWR('/api/whatsapp/instances', fetcher);
     const { data: featureData, isLoading: isFeatureLoading } = useSWR('/api/features?name=isDripCampaignsEnabled', fetcher);
     const { data: tagsData } = useSWR('/api/tags', fetcher);
+    const { data: sheetsData } = useSWR('/api/google-sheets', fetcher);
 
     if (isFeatureLoading || instancesLoading) {
         return <div className="flex h-full items-center justify-center"><Loader2 className="animate-spin text-muted-foreground w-8 h-8" /></div>;
@@ -92,6 +183,7 @@ export default function CreateDripCampaignPage() {
 
     const availableInstances = instancesData?.instances || [];
     const tagsList = tagsData || [];
+    const savedSheets = sheetsData?.sheets || [];
 
     const handleCreate = async () => {
         if (!name.trim() || !instanceId) {
@@ -110,6 +202,16 @@ export default function CreateDripCampaignPage() {
             toast.error('Please select a Razorpay event.');
             return;
         }
+        if (triggerType === 'google_sheets') {
+            if (!selectedSheetId) {
+                toast.error('Please select a Google Sheet workspace.');
+                return;
+            }
+            if (!triggerColumn.trim()) {
+                toast.error('Please enter the trigger column name.');
+                return;
+            }
+        }
         if (triggerType === 'specific_date') {
             if (!specificDate || !specificTime) {
                 toast.error('Please set both date and time for scheduled trigger.');
@@ -125,6 +227,11 @@ export default function CreateDripCampaignPage() {
         const triggerConfig: Record<string, any> = { type: triggerType };
         if (triggerType === 'tag_added') triggerConfig.tagId = parseInt(triggerTagId);
         if (triggerType === 'razorpay') triggerConfig.razorpayEvent = razorpayEvent;
+        if (triggerType === 'webhook') triggerConfig.webhookToken = webhookToken;
+        if (triggerType === 'google_sheets') {
+            triggerConfig.sheetId = selectedSheetId;
+            triggerConfig.triggerColumn = triggerColumn.trim();
+        }
         if (triggerType === 'specific_date') {
             triggerConfig.scheduledAt = new Date(`${specificDate}T${specificTime}:00`).toISOString();
             triggerConfig.audienceMode = audienceMode;
@@ -230,11 +337,10 @@ export default function CreateDripCampaignPage() {
                                     return (
                                         <button
                                             key={opt.value}
-                                            disabled={opt.soon}
-                                            onClick={() => !opt.soon && setTriggerType(opt.value)}
+                                            onClick={() => setTriggerType(opt.value)}
                                             className={`flex items-center gap-4 rounded-lg border p-4 text-left transition-all w-full
                                                 ${isSelected ? `${opt.color} border-2` : 'border hover:bg-muted/50'}
-                                                ${opt.soon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                                                cursor-pointer`}
                                         >
                                             <div className={`p-2 rounded-md ${isSelected ? 'bg-background/80' : 'bg-muted'}`}>
                                                 <Icon className="w-4 h-4" />
@@ -242,7 +348,6 @@ export default function CreateDripCampaignPage() {
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-medium text-sm">{opt.label}</span>
-                                                    {opt.soon && <Badge variant="secondary" className="text-[10px] py-0">Soon</Badge>}
                                                 </div>
                                                 <span className="text-xs text-muted-foreground">{opt.description}</span>
                                             </div>
@@ -359,10 +464,108 @@ export default function CreateDripCampaignPage() {
                             )}
 
                             {triggerType === 'webhook' && (
-                                <div className="pt-2 border-t">
-                                    <p className="text-xs text-muted-foreground">
-                                        After creating the campaign, go to its settings to generate a unique webhook URL. Any system can POST to it with a contact phone number to enroll.
+                                <div className="space-y-3 pt-4 mt-2 border-t">
+                                    <Label>Your Unique Webhook URL</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            readOnly
+                                            value={typeof window !== 'undefined' ? `${window.location.origin}/api/webhooks/drip/${webhookToken}` : ''}
+                                            className="bg-muted font-mono text-xs flex-1"
+                                        />
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(`${window.location.origin}/api/webhooks/drip/${webhookToken}`);
+                                                toast.success('Copied URL to clipboard');
+                                            }}
+                                        >
+                                            Copy
+                                        </Button>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-2">
+                                        Send a POST request with a JSON payload <code className="bg-muted px-1 rounded text-[11px]">{"{ \"phone\": \"919876543210\" }"}</code> to this URL to automatically enroll the contact into the campaign.
                                     </p>
+                                </div>
+                            )}
+
+                            {triggerType === 'google_sheets' && (
+                                <div className="space-y-6 pt-4 mt-2 border-t">
+                                    <div className="space-y-3 bg-muted/30 p-4 rounded-xl border">
+                                        <Label className="text-base">1. Select your Google Sheet workspace</Label>
+                                        <p className="text-sm text-muted-foreground">Choose from the saved workspaces you have added in the <strong>Plugins &rarr; Google Sheets</strong> section.</p>
+
+                                        {savedSheets.length === 0 ? (
+                                            <div className="flex items-center gap-3 p-3 rounded-lg border border-dashed bg-background text-sm text-muted-foreground">
+                                                <span>No workspaces saved yet.</span>
+                                                <a href="/plugins" className="text-emerald-600 underline text-xs ml-auto hover:no-underline">Go to Plugins &rarr;</a>
+                                            </div>
+                                        ) : (
+                                            <Select value={selectedSheetId} onValueChange={setSelectedSheetId}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a saved workspace…" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {savedSheets.map((sheet: any) => (
+                                                        <SelectItem key={sheet.id} value={sheet.id}>
+                                                            {sheet.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    </div>
+                                    {selectedSheetId && (
+                                        <div className="space-y-3 pt-4 border-t">
+                                            <Label className="text-base">2. Trigger Column</Label>
+                                            <p className="text-sm text-muted-foreground">Select the column name (exact text) that contains the phone number. When this column is updated in a row, the campaign will trigger.</p>
+                                            <Input
+                                                value={triggerColumn}
+                                                onChange={(e) => setTriggerColumn(e.target.value)}
+                                                placeholder="e.g. Phone, WhatsApp Number, tags"
+                                            />
+                                        </div>
+                                    )}
+
+                                    {selectedSheetId && triggerColumn.trim() && (
+                                        <div className="space-y-3 pt-4 border-t">
+                                            <Label className="text-base">3. Setup Apps Script in your Sheet</Label>
+                                            <p className="text-sm text-muted-foreground leading-relaxed">
+                                                <strong>Instant Trigger Script:</strong><br />
+                                                When configuring the Google Sheet in your UI, once you type out your trigger column, a new &quot;Setup Apps Script in your Sheet&quot; section will appear! It contains a ready-to-copy Apps Script that is dynamically configured for your specific sheet and webhook URL. Just copy that code snippet, paste it into your Google Sheet&apos;s &quot;Extensions &rarr; Apps Script&quot; editor, and save!
+                                            </p>
+                                            <div className="relative">
+                                                <pre className="bg-muted p-4 rounded-lg overflow-x-auto text-xs font-mono border text-muted-foreground h-48 overflow-y-auto">
+                                                    {generateAppsScriptCode(
+                                                        selectedSheetId,
+                                                        (process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')) + '/api/webhooks/google-sheets',
+                                                        triggerColumn.trim()
+                                                    )}
+                                                </pre>
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    className="absolute top-2 right-2"
+                                                    onClick={() => {
+                                                        const code = generateAppsScriptCode(
+                                                            selectedSheetId,
+                                                            (process.env.NEXT_PUBLIC_APP_URL || window.location.origin) + '/api/webhooks/google-sheets',
+                                                            triggerColumn.trim()
+                                                        );
+                                                        navigator.clipboard.writeText(code);
+                                                        toast.success('Script copied to clipboard!');
+                                                    }}
+                                                >
+                                                    <Copy className="h-4 w-4 mr-2" />
+                                                    Copy Script
+                                                </Button>
+                                            </div>
+                                            <p className="text-xs text-amber-600 dark:text-amber-500 bg-amber-500/10 p-2 rounded border border-amber-500/20">
+                                                <strong>Testing Locally?</strong> If you are running this app on localhost, Google's servers cannot reach your computer. You must use a tool like <strong>ngrok</strong> or replace the localhost URL in the script with your production URL to test.
+                                            </p>
+                                        </div>
+                                    )}
+
                                 </div>
                             )}
                         </CardContent>

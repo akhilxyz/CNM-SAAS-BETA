@@ -10,10 +10,12 @@ const createSchema = z.object({
     instanceId: z.union([z.string(), z.number()]).transform(v => parseInt(String(v))),
     type: z.enum(['schedule', 'event']).default('event'),
     triggerConfig: z.object({
-        type: z.enum(['tag_added', 'contact_created', 'manual', 'razorpay', 'webhook', 'specific_date']),
+        type: z.enum(['tag_added', 'contact_created', 'manual', 'razorpay', 'webhook', 'specific_date', 'google_sheets']),
         tagId: z.number().optional(),
         razorpayEvent: z.string().optional(),
         webhookToken: z.string().optional(),
+        sheetId: z.string().optional(),
+        triggerColumn: z.string().optional(),
         scheduledAt: z.string().optional(),
         audienceMode: z.enum(['all', 'tags']).optional(),
         audienceTagIds: z.array(z.number()).optional(),

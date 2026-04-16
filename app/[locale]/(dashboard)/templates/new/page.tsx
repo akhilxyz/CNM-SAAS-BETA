@@ -35,13 +35,13 @@ import { WhatsAppPreview } from '@/components/templates/WhatsAppPreview';
 import { useTranslations } from 'next-intl';
 
 const fetcher = async (url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) {
-    let err = new Error('An error occurred while fetching the data.');
-    try { const data = await res.json(); if (data.error) err.message = data.error; } catch(e) {}
-    throw err;
-  }
-  return res.json();
+    const res = await fetch(url);
+    if (!res.ok) {
+        let err = new Error('An error occurred while fetching the data.');
+        try { const data = await res.json(); if (data.error) err.message = data.error; } catch (e) { }
+        throw err;
+    }
+    return res.json();
 };
 
 type InstanceItem = {
@@ -54,6 +54,9 @@ export default function NewTemplatePage() {
     const router = useRouter();
     const t = useTranslations('Templates');
     const { data: instances, isLoading: loadingInstances } = useSWR<InstanceItem[]>('/api/instance/details', fetcher);
+
+    const { data: instancesData, isLoading: instancesLoading } = useSWR('/api/whatsapp/instances', fetcher);
+
     const { data: featureData, isLoading: isFeatureLoading } = useSWR('/api/features?name=isTemplatesEnabled', fetcher);
 
     const [selectedInstanceId, setSelectedInstanceId] = useState<string>('');
@@ -130,7 +133,10 @@ export default function NewTemplatePage() {
         </Popover>
     );
 
-    const wabaInstances = instances?.filter(i => i.integration === 'WHATSAPP-BUSINESS') || [];
+    // const wabaInstances = instances?.filter(i => i.integration === 'WHATSAPP-BUSINESS') || [];
+
+    const wabaInstances = instances?.filter((i: any) => i.evolutionInstanceId) || [];
+
 
     useEffect(() => {
         if (!isFeatureLoading && featureData && !featureData.hasAccess) {

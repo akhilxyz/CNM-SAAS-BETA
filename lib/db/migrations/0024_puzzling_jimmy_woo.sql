@@ -1,0 +1,1 @@
+ALTER TABLE "plans" ADD COLUMN "is_google_sheets_enabled" boolean DEFAULT false NOT NULL;

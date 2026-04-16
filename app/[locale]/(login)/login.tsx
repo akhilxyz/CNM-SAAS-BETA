@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, ArrowLeft, MessageCircle, CheckCircle2, ShieldCheck, Mail, Lock, User, Phone } from 'lucide-react';
+import { Loader2, ArrowLeft, MessageCircle, CheckCircle2, ShieldCheck, Mail, Lock, User, Phone, Eye, EyeOff } from 'lucide-react';
 import { signIn, signUp, resendSignUpOtp } from '@/app/[locale]/(login)/actions';
 import { ActionState } from '@/lib/auth/middleware';
 import Logo from '@/components/interface/Logo';
@@ -31,6 +31,8 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
 
   const { branding } = useBranding();
   const siteName = branding?.name || 'CNM';
+
+  const [showPassword, setShowPassword] = useState(false);
 
   // OTP verification state
   const [otpValue, setOtpValue] = useState('');
@@ -114,10 +116,10 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
   };
 
   return (
-    <main className="relative min-h-screen flex flex-col items-center justify-center bg-[#0a051a] p-4 overflow-hidden font-sans selection:bg-[var(--brand-primary)] selection:text-white">
+    <main className="relative min-h-screen flex flex-col items-center justify-center bg-zinc-50 dark:bg-[#0a051a] p-4 overflow-hidden font-sans selection:bg-[var(--brand-primary)] selection:text-white">
       {/* Animated background elements */}
       <div className="absolute inset-0 overflow-hidden -z-10">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:32px_32px]"></div>
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#00000005_1px,transparent_1px),linear-gradient(to_bottom,#00000005_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:32px_32px]"></div>
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: [0.3, 0.5, 0.3] }}
@@ -152,7 +154,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
         animate="visible"
         className="w-full max-w-md"
       >
-        <div className="bg-white/5 dark:bg-zinc-950/40 backdrop-blur-2xl border border-white/10 dark:border-zinc-800/50 shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-[2.5rem] p-8 md:p-10 relative overflow-hidden group">
+        <div className="bg-white dark:bg-zinc-950/40 backdrop-blur-2xl border border-black/5 dark:border-zinc-800/50 shadow-[0_20px_50px_rgba(0,0,0,0.1)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-[2.5rem] p-8 md:p-10 relative overflow-hidden group">
           <div
             className="absolute top-0 left-0 right-0 h-px shadow-[0_0_15px_var(--brand-primary)]"
             style={{
@@ -163,20 +165,20 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
           <div className="flex flex-col items-center mb-10">
             <motion.div
               whileHover={{ scale: 1.05, rotate: 5 }}
-              className="h-16 w-16 rounded-2xl flex items-center justify-center mb-6 border border-white/10 shadow-inner group-hover:border-white/30 transition-all"
+              className="h-16 w-16 rounded-2xl flex items-center justify-center mb-6 border border-black/5 dark:border-white/10 shadow-inner group-hover:border-black/10 dark:group-hover:border-white/30 transition-all"
               style={{
                 background: `linear-gradient(135deg, color-mix(in srgb, var(--brand-primary) 20%, transparent), color-mix(in srgb, var(--brand-secondary) 20%, transparent))`
               }}
             >
               <Logo showName={false} />
             </motion.div>
-            <h1 className="text-3xl font-bold tracking-tight text-white text-center leading-tight">
+            <h1 className="text-3xl font-bold tracking-tight text-zinc-900 dark:text-white text-center leading-tight">
               {mode === 'signin' ? (
-                <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-white/60">
+                <span className="bg-clip-text text-transparent bg-gradient-to-b from-zinc-900 to-zinc-600 dark:from-white dark:to-white/60">
                   {t('welcome_back')}
                 </span>
               ) : (
-                <span className="bg-clip-text text-transparent bg-gradient-to-b from-white to-white/60">
+                <span className="bg-clip-text text-transparent bg-gradient-to-b from-zinc-900 to-zinc-600 dark:from-white dark:to-white/60">
                   {t('create_account')}
                 </span>
               )}
@@ -205,7 +207,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
                     <Input id="otp" name="otp" type="text" inputMode="numeric" maxLength={6} required
                       value={otpValue}
                       onChange={e => setOtpValue(e.target.value)}
-                      className="h-14 bg-white/5 border-white/10 focus:bg-white/[0.07] transition-all text-center tracking-[0.5em] text-2xl font-black text-white rounded-2xl focus:border-[var(--brand-primary)] focus:shadow-[0_0_10px_var(--brand-primary)]"
+                      className="h-14 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 focus:bg-black/[0.07] dark:focus:bg-white/[0.07] transition-all text-center tracking-[0.5em] text-2xl font-black text-zinc-900 dark:text-white rounded-2xl focus:border-[var(--brand-primary)] focus:shadow-[0_0_10px_var(--brand-primary)]"
                       placeholder="••••••" />
                   </div>
                   {otpError && (
@@ -273,7 +275,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
                         <User className="w-3 h-3 text-[var(--brand-primary)]" /> Full Name
                       </Label>
                       <Input id="name" name="name" type="text" autoComplete="name" required maxLength={100}
-                        className="h-12 bg-white/5 border-white/10 focus:bg-white/[0.07] transition-all text-white rounded-xl placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
+                        className="h-12 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 focus:bg-black/[0.07] dark:focus:bg-white/[0.07] transition-all text-zinc-900 dark:text-white rounded-xl placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
                         placeholder="John Doe" />
                     </motion.div>
                   )}
@@ -283,7 +285,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
                       <Mail className="w-3 h-3 text-[var(--brand-primary)]" /> {t('email_label')}
                     </Label>
                     <Input id="email" name="email" type="email" autoComplete="email" required maxLength={50}
-                      className="h-12 bg-white/5 border-white/10 focus:bg-white/[0.07] transition-all text-white rounded-xl placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
+                      className="h-12 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 focus:bg-black/[0.07] dark:focus:bg-white/[0.07] transition-all text-zinc-900 dark:text-white rounded-xl placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
                       placeholder="name@example.com"
                       defaultValue={state.email} />
                   </motion.div>
@@ -294,7 +296,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
                         <Phone className="w-3 h-3 text-[var(--brand-primary)]" /> WhatsApp Number
                       </Label>
                       <Input id="whatsappNumber" name="whatsappNumber" type="tel" required maxLength={20}
-                        className="h-12 bg-white/5 border-white/10 focus:bg-white/[0.07] transition-all text-white rounded-xl placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
+                        className="h-12 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 focus:bg-black/[0.07] dark:focus:bg-white/[0.07] transition-all text-zinc-900 dark:text-white rounded-xl placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
                         placeholder="e.g. 918277815527" />
                       <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-tighter ml-1 opacity-60 italic">Include country code, no &quot;+&quot;</p>
                     </motion.div>
@@ -311,12 +313,23 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
                         </Link>
                       )}
                     </div>
-                    <Input id="password" name="password" type="password"
+                    <div className="relative">
+                      <Input id="password" name="password" type={showPassword ? "text" : "password"}
                       autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       required minLength={8} maxLength={100}
-                      className="h-12 bg-white/5 border-white/10 focus:bg-white/[0.07] transition-all text-white rounded-xl placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
+                      className="h-12 pr-12 bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/10 focus:bg-black/[0.07] dark:focus:bg-white/[0.07] transition-all text-zinc-900 dark:text-white rounded-xl placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-[var(--brand-primary)]"
                       placeholder="••••••••"
                       defaultValue={state.password} />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300 hover:bg-transparent"
+                        onClick={() => setShowPassword(!showPassword)}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
+                    </div>
                   </motion.div>
                 </div>
 
@@ -349,7 +362,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
             )}
           </AnimatePresence>
 
-          <motion.div variants={itemVariants} className="mt-8 pt-8 border-t border-white/10 text-center text-sm">
+          <motion.div variants={itemVariants} className="mt-8 pt-8 border-t border-black/10 dark:border-white/10 text-center text-sm">
             <span className="text-zinc-500 font-medium">
               {mode === 'signin' ? t('no_account') : t('has_account')}
             </span>
@@ -371,7 +384,7 @@ export function Login({ mode = 'signin' }: { mode?: 'signin' | 'signup' }) {
           className="mt-10 text-center space-y-4"
         >
           <div className="flex items-center justify-center gap-4 text-zinc-600">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/5 bg-white/[0.02]">
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest backdrop-blur-sm px-3 py-1.5 rounded-full border border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02]">
               <ShieldCheck className="w-3 h-3 text-[var(--brand-primary)]" /> Secure Encryption
             </div>
           </div>

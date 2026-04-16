@@ -17,6 +17,7 @@ import {
     contactTags,
     tags,
     messages,
+    evolutionInstances,
 } from '@/lib/db/schema';
 import { sendEmbeddedMessage } from '@/lib/whatsapp/send-message';
 import type {
@@ -27,6 +28,76 @@ import type {
     JourneyStatus,
     NodeExecutionResult,
 } from '@/lib/drip/types';
+
+const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL || 'http://localhost:8080';
+
+/**
+ * Send a WhatsApp message for a drip campaign step.
+ * - For embedded (Meta Cloud API) instances: uses sendEmbeddedMessage
+ * - For Baileys / manual (Evolution API) instances: uses Evolution sendText
+ */
+async function sendDripMessage(
+    instanceId: number,
+    toRemoteJid: string,
+    payload: { messageType: 'custom'; text: string } | { messageType: 'template'; templateName: string; languageCode: string; components?: any[] },
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const instance = await db.query.evolutionInstances.findFirst({
+        where: eq(evolutionInstances.id, instanceId),
+    });
+
+    if (!instance) return { success: false, error: 'Instance not found' };
+
+    if (instance.connectionType === 'embedded') {
+        // ── Meta Cloud API path ──────────────────────────────
+        if (payload.messageType === 'template') {
+            return sendEmbeddedMessage(instanceId, toRemoteJid, {
+                type: 'template',
+                templateName: payload.templateName,
+                languageCode: payload.languageCode,
+                components: payload.components ?? [],
+            });
+        } else {
+            return sendEmbeddedMessage(instanceId, toRemoteJid, {
+                type: 'text',
+                text: payload.text,
+            });
+        }
+    } else {
+        // ── Evolution API (Baileys / manual WABA) path ───────
+        if (!instance.instanceName || !instance.accessToken) {
+            return { success: false, error: 'Evolution instance missing name or access token' };
+        }
+
+        if (payload.messageType === 'template') {
+            // Evolution API does not support template messages natively for Baileys;
+            // fall back to sending the template name as plain text notification.
+            return { success: false, error: 'Template messages are only supported on embedded (Meta Cloud API) instances' };
+        }
+
+        // Send plain text via Evolution API
+        const phone = toRemoteJid.replace('@s.whatsapp.net', '').replace('@c.us', '');
+        try {
+            const res = await fetch(
+                `${EVOLUTION_API_URL}/message/sendText/${instance.instanceName}`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': instance.accessToken,
+                    },
+                    body: JSON.stringify({ number: phone, text: payload.text }),
+                },
+            );
+            const data = await res.json();
+            if (!res.ok) {
+                return { success: false, error: data?.message || `Evolution API error ${res.status}` };
+            }
+            return { success: true, messageId: data?.key?.id ?? 'evolution-ok' };
+        } catch (err: unknown) {
+            return { success: false, error: err instanceof Error ? err.message : String(err) };
+        }
+    }
+}
 
 // ── Helpers ───────────────────────────────────────────────
 
@@ -130,7 +201,7 @@ async function executeMessageNode(
     }
 
     const data = node.data as FlowNodeData;
-    let result;
+    let result: { success: boolean; messageId?: string; error?: string };
 
     try {
         if (data.messageType === 'template' && data.templateName) {
@@ -141,8 +212,8 @@ async function executeMessageNode(
                 text: val,
             }));
 
-            result = await sendEmbeddedMessage(instanceId, contactRemoteJid, {
-                type: 'template',
+            result = await sendDripMessage(instanceId, contactRemoteJid, {
+                messageType: 'template',
                 templateName: data.templateName,
                 languageCode: data.templateLanguage || 'en',
                 components: bodyParams.length > 0
@@ -150,8 +221,8 @@ async function executeMessageNode(
                     : [],
             });
         } else if (data.messageType === 'custom' && data.customText) {
-            result = await sendEmbeddedMessage(instanceId, contactRemoteJid, {
-                type: 'text',
+            result = await sendDripMessage(instanceId, contactRemoteJid, {
+                messageType: 'custom',
                 text: data.customText,
             });
         } else {
@@ -168,6 +239,7 @@ async function executeMessageNode(
             return { success: true };
         } else {
             await logMessageResult(subscriberId, node.id, 'failed', undefined, result.error);
+            console.error(`[DRIP] Message send failed for sub#${subscriberId} node ${node.id}: ${result.error}`);
             // On failure: log but continue the flow — never halt journey
             return { success: true, error: result.error };
         }
